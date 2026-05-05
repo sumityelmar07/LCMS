@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      padding: 40px;
+      color: #1a1a1a;
+    }
+
+    .header {
+      text-align: center;
+      border: 2px solid #8B0000;
+      padding: 16px;
+      margin-bottom: 10px;
+    }
+
+    .school-name {
+      font-size: 20px;
+      font-weight: bold;
+      color: #8B0000;
+      margin-bottom: 4px;
+    }
+
+    .title {
+      text-align: center;
+      font-size: 22px;
+      font-weight: bold;
+      border: 2px solid #8B0000;
+      padding: 10px;
+      margin: 16px 0;
+      letter-spacing: 2px;
+    }
+
+    .lc-no {
+      text-align: right;
+      font-size: 13px;
+      margin-bottom: 6px;
+      color: #cc0000;
+      font-weight: bold;
+    }
+
+    .section-title {
+      font-size: 12px;
+      font-weight: bold;
+      color: #2b6cb0;
+      border-bottom: 1px solid #2b6cb0;
+      margin: 18px 0 8px 0;
+      padding-bottom: 3px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .row {
+      display: flex;
+      margin-bottom: 10px;
+      font-size: 13px;
+      align-items: baseline;
+    }
+
+    .label {
+      font-weight: bold;
+      min-width: 220px;
+      color: #444;
+    }
+
+    .value {
+      border-bottom: 1px solid #999;
+      flex: 1;
+      padding-bottom: 1px;
+      min-height: 16px;
+    }
+
+    .signatures {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 50px;
+      padding-top: 10px;
+    }
+
+    .sig-block {
+      text-align: center;
+      width: 160px;
+    }
+
+    .sig-line {
+      border-top: 1px solid #333;
+      margin-bottom: 6px;
+    }
+
+    .sig-label {
+      font-size: 12px;
+      font-weight: bold;
+    }
+
+    .notice {
+      margin-top: 30px;
+      border: 1px solid #8B0000;
+      padding: 8px 12px;
+      font-size: 10px;
+      font-style: italic;
+      color: #555;
+      background: #fff8f8;
+    }
+
+    .footer {
+      text-align: center;
+      font-size: 9px;
+      color: #999;
+      margin-top: 16px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- School Header -->
+  <div class="header">
+    <div class="school-name">{{school_name}}</div>
+    <div style="font-size:12px;">{{school_addr}}</div>
+  </div>
+
+  <!-- Certificate Title -->
+  <div class="title">SCHOOL LEAVING CERTIFICATE</div>
+
+  <!-- LC Number -->
+  <div class="lc-no">LC No: {{lc_number}}</div>
+
+  <!-- SECTION 1: Student Information -->
+  <div class="section-title">Student Information</div>
+
+  <div class="row">
+    <span class="label">Student Name :</span>
+    <span class="value">{{full_name}}</span>
+  </div>
+  <div class="row">
+    <span class="label">Father Name :</span>
+    <span class="value">{{father_name}}</span>
+  </div>
+  <div class="row">
+    <span class="label">Mother Name :</span>
+    <span class="value">{{mother_name}}</span>
+  </div>
+
+  <!-- SECTION 2: Personal Details -->
+  <div class="section-title">Personal Details</div>
+
+  <div class="row">
+    <span class="label">Date of Birth :</span>
+    <span class="value">{{dob}} &nbsp;&nbsp; ( {{dob_words}} )</span>
+  </div>
+  <div class="row">
+    <span class="label">Nationality :</span>
+    <span class="value">{{nationality}}</span>
+  </div>
+  <div class="row">
+    <span class="label">Religion &amp; Caste :</span>
+    <span class="value">{{religion}} &nbsp;/&nbsp; {{caste}}</span>
+  </div>
+  <div class="row">
+    <span class="label">Sub Caste :</span>
+    <span class="value">{{sub_caste}}</span>
+  </div>
+
+  <!-- SECTION 3: Birth Details -->
+  <div class="section-title">Birth Details</div>
+
+  <div class="row">
+    <span class="label">Place of Birth :</span>
+    <span class="value">{{place_of_birth}}</span>
+  </div>
+  <div class="row">
+    <span class="label">District :</span>
+    <span class="value">{{district}}</span>
+  </div>
+  <div class="row">
+    <span class="label">State :</span>
+    <span class="value">{{state}}</span>
+  </div>
+
+  <!-- SECTION 4: Academic Details -->
+  <div class="section-title">Academic Details</div>
+
+  <div class="row">
+    <span class="label">Date of Admission :</span>
+    <span class="value">{{admission_date}}</span>
+  </div>
+  <div class="row">
+    <span class="label">Date of Leaving :</span>
+    <span class="value">{{leaving_date}}</span>
+  </div>
+  <div class="row">
+    <span class="label">Last Class Studied :</span>
+    <span class="value">{{last_class}}</span>
+  </div>
+
+  <!-- SECTION 5: Other Details -->
+  <div class="section-title">Other Details</div>
+
+  <div class="row">
+    <span class="label">Reason for Leaving :</span>
+    <span class="value">{{reason_leaving}}</span>
+  </div>
+  <div class="row">
+    <span class="label">Remarks :</span>
+    <span class="value">{{remarks}}</span>
+  </div>
+
+  <!-- Certification -->
+  <p style="font-size:12px; margin-top:20px; font-style:italic;">
+    Certified that the above information is in accordance with the school
+    records (General Reg.....).
+  </p>
+
+  <!-- Signatures -->
+  <div class="signatures">
+    <div class="sig-block">
+      <div class="sig-line"></div>
+      <div class="sig-label">Class Teacher</div>
+    </div>
+    <div class="sig-block">
+      <div class="sig-line"></div>
+      <div class="sig-label">Clerk</div>
+    </div>
+    <div class="sig-block">
+      <div class="sig-line"></div>
+      <div class="sig-label">Principal / HM</div>
+    </div>
+  </div>
+
+  <!-- Legal Notice -->
+  <div class="notice">
+    No change in any entry in this certificate shall be made except by the
+    authority issuing it and any infringement of this requirement is liable
+    to involve the imposition of penalty such as that of rustication.
+  </div>
+
+  <!-- Footer -->
+  <div class="footer">
+    Generated by LCMS &nbsp;|&nbsp; {{generated_on}}
+  </div>
+
+</body>
+</html>
