@@ -222,7 +222,6 @@ def _write_with_reportlab(data: dict, pdf_path: str) -> None:
     y += RH
 
     # ID box rows
-    id_row(y, "Student ID :",              student_id, 20); y += IDH
     id_row(y, "PEN No.",                   pen_no,     15); y += IDH
     id_row(y, "U.I.D.No. (Aadhar Card) :", uid_no,     14); y += IDH
 
