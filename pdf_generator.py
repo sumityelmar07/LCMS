@@ -11,7 +11,9 @@ import os
 import re
 from datetime import datetime
 
-_BASE_DIR     = os.path.abspath(os.path.dirname(__file__))
+import sys as _sys
+
+_BASE_DIR     = os.path.dirname(_sys.executable) if getattr(_sys, 'frozen', False) else os.path.abspath(os.path.dirname(__file__))
 TEMPLATE_PATH = os.path.join(_BASE_DIR, "templates", "lc_template.html")
 GENERATED_DIR = os.path.join(_BASE_DIR, "generated")
 
@@ -103,12 +105,16 @@ def _write_with_reportlab(data: dict, pdf_path: str) -> None:
     XM  = (XL + XR) / 2
     XI  = XL + 6
     LG  = 22.0
-    RH  = 18.0
-    IDH = 20.0
+    RH  = 30.0   # row height — fits 12pt font comfortably
+    IDH = 32.0   # ID box row height — fits 16pt boxes with padding
 
     def _y(t): return PH - t
 
     c = canvas.Canvas(pdf_path, pagesize=A4)
+
+    # Font sizes
+    LBL_SIZE = 12.0  # pre-printed label text — bold, larger
+    VAL_SIZE = 11.0  # inserted value text — normal weight
 
     def hline(y, x0=XL, x1=XR, lw=0.6):
         c.setStrokeColor(MAROON); c.setLineWidth(lw)
@@ -122,6 +128,14 @@ def _write_with_reportlab(data: dict, pdf_path: str) -> None:
         elif align == "right":  c.drawRightString(x, ry, str(s))
         else:                   c.drawString(x, ry, str(s))
 
+    def lbl(s, x, y, align="left"):
+        """Pre-printed label — bold, larger font."""
+        txt(s, x, y, font="Helvetica-Bold", size=LBL_SIZE, align=align)
+
+    def val(s, x, y, align="left"):
+        """Inserted value — normal weight."""
+        txt(s, x, y, font="Helvetica", size=VAL_SIZE, align=align)
+
     def sw(s, font="Helvetica", size=8.5):
         return c.stringWidth(str(s), font, size)
 
@@ -129,34 +143,46 @@ def _write_with_reportlab(data: dict, pdf_path: str) -> None:
         c.setStrokeColor(MAROON); c.setLineWidth(lw)
         c.rect(XL, _y(y + h), XR - XL, h, stroke=1, fill=0)
 
-    def field(lbl, val, y, x0=None, x1=None):
+    def field(label_text, val_text, y, x0=None, x1=None):
+        """
+        Pre-printed label (bold) + underline + inserted value (normal).
+        """
         if x0 is None: x0 = XI
         if x1 is None: x1 = XR - 4
-        c.setFont("Helvetica", 8.5); c.setFillColor(BLACK)
-        c.drawString(x0, _y(y) + 2, str(lbl))
-        ux = x0 + sw(lbl) + 3
+        # Label — bold
+        c.setFont("Helvetica-Bold", LBL_SIZE); c.setFillColor(BLACK)
+        c.drawString(x0, _y(y) + 2, str(label_text))
+        # Underline starts after label
+        ux = x0 + c.stringWidth(str(label_text), "Helvetica-Bold", LBL_SIZE) + 3
         c.setStrokeColor(MAROON); c.setLineWidth(0.5)
         c.line(ux, _y(y), x1, _y(y))
-        if val:
-            c.setFont("Helvetica", 8.5); c.setFillColor(BLACK)
-            c.drawString(ux + 2, _y(y) + 2, str(val))
+        # Value — normal weight
+        if val_text:
+            c.setFont("Helvetica", VAL_SIZE); c.setFillColor(BLACK)
+            c.drawString(ux + 2, _y(y) + 2, str(val_text))
 
-    def id_row(y, lbl, val, n):
+    def id_row(y, label_text, val_str, n):
+        """Full-width bordered row: bold label + n character boxes."""
         frect(y, IDH)
-        cy = y + IDH / 2
-        txt(lbl, XI, cy)
-        lw = sw(lbl) + XI + 4
-        BOX = 11; GAP = 2
+        # True vertical centre: baseline = row_bottom_rl + (IDH - font_size) / 2
+        vc = (IDH - LBL_SIZE) / 2
+        # Label — bold, vertically centred
+        c.setFont("Helvetica-Bold", LBL_SIZE); c.setFillColor(BLACK)
+        c.drawString(XI, _y(y + IDH) + vc, str(label_text))
+        # Boxes start after label
+        lw = XI + c.stringWidth(str(label_text), "Helvetica-Bold", LBL_SIZE) + 4
+        BOX = 16; GAP = 2
         n = min(n, int((XR - 8 - lw + GAP) / (BOX + GAP)))
-        chars = list(str(val or ""))
+        chars = list(str(val_str or ""))
+        # Vertically centre boxes in the row
         bb = _y(y + IDH) + (IDH - BOX) / 2
-        c.setStrokeColor(MAROON); c.setLineWidth(0.5)
+        c.setStrokeColor(MAROON); c.setLineWidth(0.6)
         for i in range(n):
             bx = lw + i * (BOX + GAP)
             c.rect(bx, bb, BOX, BOX, stroke=1, fill=0)
             if i < len(chars):
-                c.setFont("Helvetica", 7); c.setFillColor(BLACK)
-                c.drawCentredString(bx + BOX/2, bb + (BOX-7)/2, chars[i])
+                c.setFont("Helvetica", 9); c.setFillColor(BLACK)
+                c.drawCentredString(bx + BOX/2, bb + (BOX - 9)/2, chars[i])
 
     def v(key, default=""):
         return str(data.get(key, default) or default).strip()
@@ -196,8 +222,8 @@ def _write_with_reportlab(data: dict, pdf_path: str) -> None:
     c.setStrokeColor(MAROON); c.setLineWidth(0.4)
     c.rect(XL+2, _y(PH - 17), XR - XL - 4, PH - 34, stroke=1, fill=0)
 
-    # Blank letterhead space
-    y = 15 + 130
+    # Blank letterhead space — 7cm from top for pre-printed letterhead
+    y = 15 + 170
 
     # LEAVING CERTIFICATE title
     TW = 255; TH = 21; TR = 3; TS = 14
@@ -209,30 +235,34 @@ def _write_with_reportlab(data: dict, pdf_path: str) -> None:
 
     # General Reg.No.
     frect(y, RH)
-    cy = y + RH/2
-    txt("General Reg.No.", XI, cy)
+    # True vertical centre: baseline = row_bottom_rl + (RH - font_size) / 2
+    vc = (RH - LBL_SIZE) / 2
+    # Pre-printed label — bold
+    c.setFont("Helvetica-Bold", LBL_SIZE); c.setFillColor(BLACK)
+    c.drawString(XI, _y(y + RH) + vc, "General Reg.No.")
     lc_lbl = "No. :  "
-    lc_lw  = sw(lc_lbl)
-    lc_vw  = sw(lc_number, "Helvetica-Bold", 10)
+    lc_lw  = c.stringWidth(lc_lbl, "Helvetica-Bold", LBL_SIZE)
+    lc_vw  = c.stringWidth(lc_number, "Helvetica-Bold", 10)
     lc_x   = XR - 5 - lc_vw - lc_lw
-    c.setFont("Helvetica", 8.5); c.setFillColor(BLACK)
-    c.drawString(lc_x, _y(cy) + 2, lc_lbl)
+    # "No. :" label — bold
+    c.setFont("Helvetica-Bold", LBL_SIZE); c.setFillColor(BLACK)
+    c.drawString(lc_x, _y(y + RH) + vc, lc_lbl)
+    # LC number value — bold red
     c.setFont("Helvetica-Bold", 10); c.setFillColor(RED)
-    c.drawString(lc_x + lc_lw, _y(cy) + 2, lc_number)
+    c.drawString(lc_x + lc_lw, _y(y + RH) + vc, lc_number)
     y += RH
 
-    # ID box rows
-    id_row(y, "PEN No.",                   pen_no,     15); y += IDH
-    id_row(y, "U.I.D.No. (Aadhar Card) :", uid_no,     14); y += IDH
+    # ID box rows — PEN No. 11 digits, UID 12 digits
+    id_row(y, "PEN No.",                   pen_no,  11); y += IDH
+    id_row(y, "U.I.D.No. (Aadhar Card) :", uid_no,  12); y += IDH
 
     # Gap before Students Full Name
     y += 22
 
-    # Students Full Name — NO box, just the underline after the label
-    # (The gap above already provides visual separation from the ID section)
+    # Students Full Name — bold label, normal value
     fn_lbl = "Students Full Name :"
-    c.setFont("Helvetica", 8.5)
-    fn_lw  = sw(fn_lbl)
+    c.setFont("Helvetica-Bold", LBL_SIZE)
+    fn_lw  = c.stringWidth(fn_lbl, "Helvetica-Bold", LBL_SIZE)
     fn_x0  = XI + fn_lw + 3
     fn_x1  = XR - 4
     cy     = y + RH/2
@@ -241,30 +271,35 @@ def _write_with_reportlab(data: dict, pdf_path: str) -> None:
     c.setStrokeColor(MAROON); c.setLineWidth(0.5)
     c.line(fn_x0, _y(cy), fn_x1, _y(cy))
     if full_name:
-        c.setFont("Helvetica", 8.5); c.setFillColor(BLACK)
+        c.setFont("Helvetica", VAL_SIZE); c.setFillColor(BLACK)
         c.drawString(fn_x0 + 2, _y(cy) + 2, full_name)
     y += RH
 
-    # (Name)  (Father Name)  (Surname) sub-labels
-    # Plain italic text ONLY — no underlines — centred in thirds of the underline span
-    # SUB_H must be large enough to keep clear separation from Mother's Name below
+    # (Name)  (Father Name)  (Surname) sub-labels — italic, no underlines
     SUB_H = 20
     seg   = (fn_x1 - fn_x0) / 3
-    c.setFont("Helvetica-Oblique", 7.5); c.setFillColor(BLACK)
+    c.setFont("Helvetica-Oblique", 8); c.setFillColor(BLACK)
     for i, sub in enumerate(["(Name)", "(Father Name)", "(Surname)"]):
         sx0 = fn_x0 + seg * i
         sx1 = fn_x0 + seg * (i + 1) - 2
         cx  = sx0 + (sx1 - sx0) / 2
-        # Draw label at top of row (y+3), no underline
         c.drawCentredString(cx, _y(y + 3) + 2, sub)
     y += SUB_H
 
     # Mother's Name | Nationality | Mother tongue
     field("Mother's Name :", mother_name, y, x1=280)
-    txt("Nationality :", 285, y)
-    nat_x = 285 + sw("Nationality :") + 3
-    txt(nationality.upper(), nat_x, y, "Helvetica-Bold", 8.5)
-    field("Mother tounge :", mother_tongue, y, x0=390, x1=XR-4)
+    # "Nationality :" — bold label
+    c.setFont("Helvetica-Bold", LBL_SIZE); c.setFillColor(BLACK)
+    c.drawString(285, _y(y) + 2, "Nationality :")
+    nat_lbl_w = c.stringWidth("Nationality :", "Helvetica-Bold", LBL_SIZE)
+    nat_val_x = 285 + nat_lbl_w + 4
+    # INDIAN — bold
+    c.setFont("Helvetica-Bold", LBL_SIZE); c.setFillColor(BLACK)
+    c.drawString(nat_val_x, _y(y) + 2, nationality.upper())
+    nat_val_w = c.stringWidth(nationality.upper(), "Helvetica-Bold", LBL_SIZE)
+    # "Mother tongue :" starts 10pt after INDIAN value ends
+    mt_x = nat_val_x + nat_val_w + 10
+    field("Mother tongue :", mother_tongue, y, x0=mt_x, x1=XR-4)
     y += LG
 
     # Religion | Caste | Sub Caste
@@ -281,13 +316,17 @@ def _write_with_reportlab(data: dict, pdf_path: str) -> None:
     # Dist. | State | Country : INDIA
     field("Dist.", district, y, x1=230)
     field("State :", state, y, x0=235, x1=390)
-    txt("Country :", 395, y)
-    cx2 = 395 + sw("Country :") + 3
-    txt("INDIA", cx2, y, "Helvetica-Bold", 8.5)
+    # "Country :" label — bold
+    c.setFont("Helvetica-Bold", LBL_SIZE); c.setFillColor(BLACK)
+    c.drawString(395, _y(y) + 2, "Country :")
+    cx2 = 395 + c.stringWidth("Country :", "Helvetica-Bold", LBL_SIZE) + 3
+    # INDIA — bold (fixed pre-printed value)
+    c.setFont("Helvetica-Bold", LBL_SIZE); c.setFillColor(BLACK)
+    c.drawString(cx2, _y(y) + 2, "INDIA")
     y += LG
 
-    # Date of Birth in Words & in Figures
-    field("Date of Birth in Words & in Figures :", dob_display, y)
+    # Date of Birth
+    field("Date of Birth in Figures :", dob, y)
     y += LG
 
     # In word
@@ -299,7 +338,7 @@ def _write_with_reportlab(data: dict, pdf_path: str) -> None:
     y += LG
 
     # Separator + blank gap before Admission
-    hline(y, lw=0.5); y += LG + 8
+    hline(y, lw=0.5); y += LG
 
     # Admission Date | Class
     field("Admission Date :", adm_date, y, x1=330)
@@ -318,7 +357,7 @@ def _write_with_reportlab(data: dict, pdf_path: str) -> None:
     # Blank continuation line + gap
     c.setStrokeColor(MAROON); c.setLineWidth(0.4)
     c.line(XI, _y(y), XR-4, _y(y))
-    y += LG + 8
+    y += LG
 
     # Reason for Leaving
     field("Reason for Leaving :", reason, y)
@@ -328,8 +367,8 @@ def _write_with_reportlab(data: dict, pdf_path: str) -> None:
     field("Remarks :", remarks, y)
     y += LG
 
-    # Certification
-    c.setFont("Helvetica", 8); c.setFillColor(BLACK)
+    # Certification — bold pre-printed text
+    c.setFont("Helvetica-Bold", LBL_SIZE); c.setFillColor(BLACK)
     c.drawString(XI, _y(y) + 2,
                  "Certified that the above informaion is in accordance with "
                  "the school records (General Reg.....)")
@@ -339,24 +378,27 @@ def _write_with_reportlab(data: dict, pdf_path: str) -> None:
     field("Date :",  "", y, x1=230)
     field("Month :", "", y, x0=235, x1=390)
     field("Year :",  "", y, x0=395, x1=XR-4)
-    y += LG + 10
+    y += LG + 4
 
-    # Signature section — 3 bold labels only, no lines, no boxes
-    SIG_SIGN  = 30
-    SIG_LBL   = 14
+    # Signature section — bold labels, no lines, no boxes
+    SIG_SIGN  = 40
+    SIG_LBL   = 22
     SCW       = (XR - XL) / 3
 
-    # Blank signing space
     y += SIG_SIGN
 
-    # Bold labels centred in each third
     lbl_cy = y + SIG_LBL / 2
-    for i, st in enumerate(["Class Teacher", "Clerk", "HM / Principal"]):
-        txt(st, XL + i*SCW + SCW/2, lbl_cy, "Helvetica-Bold", 9, align="center")
+    sig_labels = ["Class Teacher", "Clerk", "HM / Principal"]
+    for i, st in enumerate(sig_labels):
+        cx_sig = XL + i*SCW + SCW/2
+        c.setFont("Helvetica-Bold", LBL_SIZE); c.setFillColor(BLACK)
+        c.drawCentredString(cx_sig, _y(lbl_cy) + 2, st)
 
     y += SIG_LBL + 3
 
-    # Legal notice box
+    # Legal notice box — pinned to the bottom of the outer border
+    # Drawn at a fixed position from the page bottom so it always sits
+    # at the very end of the certificate regardless of content height.
     NFONT = "Helvetica-Oblique"; NSIZE = 7.0
     NPADH = 6; NPADV = 4; NLEAD = NSIZE + 2.5
     NTEXT = ("No Change in any entry in this certificate shall be made except "
@@ -374,11 +416,17 @@ def _write_with_reportlab(data: dict, pdf_path: str) -> None:
             cur = word
     if cur: nlines.append(cur)
     NBH = NPADV + len(nlines) * NLEAD + NPADV
+
+    # Pin notice box: bottom edge = 18pt from page bottom (just inside outer border)
+    notice_bottom_y = PH - 18        # distance from top = 18pt from bottom
+    notice_top_y    = notice_bottom_y - NBH   # top of notice box
+
     c.setStrokeColor(MAROON); c.setLineWidth(0.8)
-    c.rect(XL, _y(y + NBH), XR - XL, NBH, stroke=1, fill=0)
+    # In ReportLab coords: rect bottom = _y(notice_bottom_y), height = NBH
+    c.rect(XL, _y(notice_bottom_y), XR - XL, NBH, stroke=1, fill=0)
     c.setFont(NFONT, NSIZE); c.setFillColor(MAROON)
     for idx, line in enumerate(nlines):
-        ly = _y(y + NBH) + NBH - NPADV - (idx + 1) * NLEAD + 2
+        ly = _y(notice_bottom_y) + NBH - NPADV - (idx + 1) * NLEAD + 2
         c.drawCentredString(XM, ly, line)
 
     c.save()

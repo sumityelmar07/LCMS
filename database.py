@@ -10,7 +10,16 @@ from datetime import datetime
 # ── Single source of truth for the database file path ────────────────────────
 # Always resolves to the same directory as this file (C:\LCMS\lcms.db),
 # regardless of which directory Python is launched from.
-DB_PATH = os.path.join(os.path.abspath(os.path.dirname(__file__)), "lcms.db")
+import sys
+
+# ── App base directory ────────────────────────────────────────────────────────
+# Works correctly both as a Python script AND as a PyInstaller .exe
+if getattr(sys, 'frozen', False):
+    _APP_DIR = os.path.dirname(sys.executable)  # next to the .exe
+else:
+    _APP_DIR = os.path.abspath(os.path.dirname(__file__))
+
+DB_PATH = os.path.join(_APP_DIR, "lcms.db")
 
 
 # ── Connection helper ─────────────────────────────────────────────────────────

@@ -16,6 +16,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 import database as db
 from pdf_generator import generate_pdf
+from ui.preview_window import open_preview
 
 # ── Colours ───────────────────────────────────────────────────────────────────
 BG          = "#f5f5f5"
@@ -388,20 +389,11 @@ class SearchWindow(tk.Toplevel):
         self.destroy()
 
     def _reprint_lc(self):
-        """Regenerate the PDF for the selected record without opening the form."""
+        """Open preview window for the selected record."""
         rec = self._selected_record()
         if rec is None:
             return
         try:
-            path = generate_pdf(dict(rec))
-            messagebox.showinfo(
-                "LC Reprinted",
-                f"Certificate saved to:\n{path}",
-                parent=self,
-            )
-        except FileNotFoundError as exc:
-            messagebox.showerror("Template Missing", str(exc), parent=self)
-        except RuntimeError as exc:
-            messagebox.showerror("No PDF Library", str(exc), parent=self)
+            open_preview(dict(rec), parent=self)
         except Exception as exc:
             messagebox.showerror("PDF Error", str(exc), parent=self)

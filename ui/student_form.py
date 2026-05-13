@@ -20,6 +20,7 @@ import database as db
 from pdf_generator import generate_pdf
 from date_utils import date_to_words_safe
 from ui.search_window import open_search_window
+from ui.preview_window import open_preview
 
 # ── Colours ───────────────────────────────────────────────────────────────────
 BG_ROOT     = "#f5f5f5"
@@ -201,6 +202,33 @@ class StudentForm(tk.Frame):
         _field(card, self._vars, "Father Name", "father_name", 2)
         _field(card, self._vars, "Mother Name", "mother_name", 3)
 
+        # PEN No. (11 digits) | UID No. (12 digits)
+        _lbl(card, "PEN No. (11 digits)", 4, 0)
+        pen_var = tk.StringVar()
+        pen_entry = tk.Entry(card, textvariable=pen_var, font=FN,
+                             bg="white", fg=FG_DARK, relief="solid", bd=1,
+                             width=16)
+        pen_entry.grid(row=4, column=1, sticky="w", padx=(0, 10), pady=6)
+        # Limit to 11 digits
+        def _validate_pen(P):
+            return P.isdigit() and len(P) <= 11 or P == ""
+        pen_entry.config(validate="key",
+                         validatecommand=(card.register(_validate_pen), "%P"))
+        self._vars["pen_no"] = pen_var
+
+        _lbl(card, "UID / Aadhar (12 digits)", 4, 2)
+        uid_var = tk.StringVar()
+        uid_entry = tk.Entry(card, textvariable=uid_var, font=FN,
+                             bg="white", fg=FG_DARK, relief="solid", bd=1,
+                             width=16)
+        uid_entry.grid(row=4, column=3, sticky="ew", padx=(0, 10), pady=6)
+        # Limit to 12 digits
+        def _validate_uid(P):
+            return P.isdigit() and len(P) <= 12 or P == ""
+        uid_entry.config(validate="key",
+                         validatecommand=(card.register(_validate_uid), "%P"))
+        self._vars["uid_no"] = uid_var
+
     # ── Section 2 : Personal Details ─────────────────────────────────────────
 
     def _section_personal(self, card):
@@ -251,10 +279,11 @@ class StudentForm(tk.Frame):
 
         _lbl(card, "Caste", 2, 2)
         caste_var = tk.StringVar()
-        ttk.Combobox(card, textvariable=caste_var, values=CASTES,
-                     font=FN, state="readonly", width=18
-                     ).grid(row=2, column=3, sticky="ew",
-                            padx=(0, 10), pady=6)
+        tk.Entry(card, textvariable=caste_var, font=FN,
+                 bg="white", fg=FG_DARK, relief="solid", bd=1,
+                 width=18
+                 ).grid(row=2, column=3, sticky="ew",
+                        padx=(0, 10), pady=6)
         self._vars["caste"] = caste_var
 
         # Row 3 : Sub Caste  |  Mother Tongue
@@ -483,8 +512,8 @@ def _action_generate(form: "StudentForm"):
     Flow:
       1. Validate required fields
       2. Save record to database (upsert)
-      3. Call generate_pdf(data) → fills HTML template → writes PDF
-      4. Show success popup with file path
+      3. Open preview window — user reviews the certificate
+      4. User clicks Download to save the PDF
     """
     data = _validate(form)
     if data is None:
@@ -496,12 +525,9 @@ def _action_generate(form: "StudentForm"):
         messagebox.showerror("Save Failed", msg)
         return
 
+    # Open preview window (generates temp PDF internally)
     try:
-        path = generate_pdf(data)
-        messagebox.showinfo(
-            "LC Generated",
-            f"Certificate saved successfully!\n\n{path}"
-        )
+        open_preview(data, parent=form.winfo_toplevel())
     except FileNotFoundError as exc:
         messagebox.showerror("Template Missing", str(exc))
     except RuntimeError as exc:
