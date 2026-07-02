@@ -37,6 +37,27 @@ def create_table() -> None:
     """Create the leaving_certificates table if it does not already exist."""
     # Print the resolved path so it is visible in the terminal on every startup
     print(f"[DB] Using database: {DB_PATH}")
+
+    # Remove read-only attribute if set (can happen after extracting from zip on Windows)
+    try:
+        if os.path.exists(DB_PATH):
+            import stat
+            current = os.stat(DB_PATH).st_mode
+            os.chmod(DB_PATH, current | stat.S_IWRITE | stat.S_IWGRP | stat.S_IWOTH)
+    except Exception:
+        pass
+
+    # Also use attrib command on Windows to forcibly clear read-only
+    try:
+        import subprocess
+        subprocess.call(
+            ["attrib", "-R", DB_PATH],
+            shell=False,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL
+        )
+    except Exception:
+        pass
     conn = _get_connection()
     try:
         conn.execute("""
@@ -64,6 +85,7 @@ def create_table() -> None:
                 progress       TEXT    NOT NULL DEFAULT '',
                 gender         TEXT    NOT NULL DEFAULT '',
                 class_since    TEXT    NOT NULL DEFAULT '',
+                class_since_2  TEXT    NOT NULL DEFAULT '',
                 reason_leaving TEXT    NOT NULL DEFAULT '',
                 remarks        TEXT    NOT NULL DEFAULT '',
                 gen_reg        TEXT    NOT NULL DEFAULT '',
@@ -85,6 +107,17 @@ def create_table() -> None:
         """)
         conn.commit()
         print("[DB] Table 'leaving_certificates' ready.")
+
+        # ── Migrations: add new columns to existing databases ─────────────────
+        existing_cols = {row[1] for row in conn.execute("PRAGMA table_info(leaving_certificates)")}
+        migrations = [
+            ("class_since_2", "ALTER TABLE leaving_certificates ADD COLUMN class_since_2 TEXT NOT NULL DEFAULT ''"),
+        ]
+        for col, sql in migrations:
+            if col not in existing_cols:
+                conn.execute(sql)
+                conn.commit()
+                print(f"[DB] Migration applied: added column '{col}'.")
     finally:
         conn.close()
 
@@ -190,7 +223,7 @@ def insert_record(data: dict) -> tuple[bool, str]:
         "religion", "caste", "sub_caste",
         "place_of_birth", "taluka", "district", "state",
         "admission_date", "leaving_date", "last_class", "last_school",
-        "progress", "gender", "class_since",
+        "progress", "gender", "class_since", "class_since_2",
         "reason_leaving", "remarks",
         "gen_reg", "pen_no", "student_id_no", "uid_no",
         "school_name", "school_org", "school_addr", "school_mob",

@@ -189,7 +189,7 @@ class StudentForm(tk.Frame):
     # ── Section 1 : Student Information ──────────────────────────────────────
 
     def _section_student(self, card):
-        # LC Number (read-only)
+        # Row 0 : LC Number (read-only) | General Reg. No. (editable)
         _lbl(card, "LC Number", 0, 0)
         lc_var = tk.StringVar(value=db.generate_lc_number())
         tk.Entry(card, textvariable=lc_var, font=FN,
@@ -198,17 +198,24 @@ class StudentForm(tk.Frame):
                  ).grid(row=0, column=1, sticky="w", padx=(0, 10), pady=6)
         self._vars["lc_number"] = lc_var
 
+        _lbl(card, "General Reg. No.", 0, 2)
+        gen_reg_var = tk.StringVar()
+        tk.Entry(card, textvariable=gen_reg_var, font=FN,
+                 bg="white", fg=FG_DARK, relief="solid", bd=1,
+                 width=22
+                 ).grid(row=0, column=3, sticky="ew", padx=(0, 10), pady=6)
+        self._vars["gen_reg"] = gen_reg_var
+
         _field(card, self._vars, "Full Name",   "full_name",   1)
-        _field(card, self._vars, "Father Name", "father_name", 2)
-        _field(card, self._vars, "Mother Name", "mother_name", 3)
+        _field(card, self._vars, "Mother Name", "mother_name", 2)
 
         # PEN No. (11 digits) | UID No. (12 digits)
-        _lbl(card, "PEN No. (11 digits)", 4, 0)
+        _lbl(card, "PEN No. (11 digits)", 3, 0)
         pen_var = tk.StringVar()
         pen_entry = tk.Entry(card, textvariable=pen_var, font=FN,
                              bg="white", fg=FG_DARK, relief="solid", bd=1,
                              width=16)
-        pen_entry.grid(row=4, column=1, sticky="w", padx=(0, 10), pady=6)
+        pen_entry.grid(row=3, column=1, sticky="w", padx=(0, 10), pady=6)
         # Limit to 11 digits
         def _validate_pen(P):
             return P.isdigit() and len(P) <= 11 or P == ""
@@ -216,12 +223,12 @@ class StudentForm(tk.Frame):
                          validatecommand=(card.register(_validate_pen), "%P"))
         self._vars["pen_no"] = pen_var
 
-        _lbl(card, "UID / Aadhar (12 digits)", 4, 2)
+        _lbl(card, "UID / Aadhar (12 digits)", 3, 2)
         uid_var = tk.StringVar()
         uid_entry = tk.Entry(card, textvariable=uid_var, font=FN,
                              bg="white", fg=FG_DARK, relief="solid", bd=1,
                              width=16)
-        uid_entry.grid(row=4, column=3, sticky="ew", padx=(0, 10), pady=6)
+        uid_entry.grid(row=3, column=3, sticky="ew", padx=(0, 10), pady=6)
         # Limit to 12 digits
         def _validate_uid(P):
             return P.isdigit() and len(P) <= 12 or P == ""
@@ -301,7 +308,7 @@ class StudentForm(tk.Frame):
     # ── Section 4 : Academic Details ─────────────────────────────────────────
 
     def _section_academic(self, card):
-        # Row 0 : Admission Date  |  Leaving Date
+        # Row 0 : Admission Date only
         _lbl(card, "Admission Date", 0, 0)
         adm_var = tk.StringVar()
         tk.Entry(card, textvariable=adm_var, font=FN,
@@ -313,29 +320,21 @@ class StudentForm(tk.Frame):
                  ).grid(row=0, column=1, sticky="e", padx=(0, 10))
         self._vars["admission_date"] = adm_var
 
-        _lbl(card, "Leaving Date", 0, 2)
-        lv_var = tk.StringVar()
-        tk.Entry(card, textvariable=lv_var, font=FN,
-                 bg="white", fg=FG_DARK, relief="solid", bd=1,
-                 width=14
-                 ).grid(row=0, column=3, sticky="w", padx=(0, 4), pady=6)
-        tk.Label(card, text="DD/MM/YYYY", font=("Helvetica", 8),
-                 fg="#718096", bg=BG_SECTION
-                 ).grid(row=0, column=3, sticky="e", padx=(0, 10))
-        self._vars["leaving_date"] = lv_var
-
-        # Row 1 : Last Class  |  Last School
-        _field(card, self._vars, "Last Class Studied", "last_class",  1, col_l=0, col_e=1)
-        _field(card, self._vars, "Last School",        "last_school", 1, col_l=2, col_e=3)
+        # Row 1 : Class  |  Last School Name
+        _field(card, self._vars, "Class",           "last_class",  1, col_l=0, col_e=1)
+        _field(card, self._vars, "Last School Name", "last_school", 1, col_l=2, col_e=3)
 
         # Row 2 : Progress  |  Gender
         _field(card, self._vars, "Progress", "progress", 2, col_l=0, col_e=1)
         _field(card, self._vars, "Gender",   "gender",   2, col_l=2, col_e=3)
 
-        # Row 3 : Class Since When (full width)
+        # Row 3 : Class Since When line 1 (full width)
         _field(card, self._vars, "Class Since When (Words & Figures)",
                "class_since", 3, col_l=0, col_e=1, colspan=3)
 
+        # Row 4 : Class Since When line 2 (continuation)
+        _field(card, self._vars, "Class Since When (Line 2)",
+               "class_since_2", 4, col_l=0, col_e=1, colspan=3)
     # ── Section 5 : Other Details ─────────────────────────────────────────────
 
     def _section_other(self, card):
@@ -347,6 +346,31 @@ class StudentForm(tk.Frame):
         txt.grid(row=1, column=1, columnspan=3,
                  sticky="ew", padx=(0, 10), pady=6)
         self._vars["remarks"] = txt
+
+        # Row 2 : Date | Month | Year  (for the certification line at bottom of LC)
+        _lbl(card, "Date", 2, 0)
+        date_var = tk.StringVar()
+        tk.Entry(card, textvariable=date_var, font=FN,
+                 bg="white", fg=FG_DARK, relief="solid", bd=1,
+                 width=10
+                 ).grid(row=2, column=1, sticky="w", padx=(0, 10), pady=6)
+        self._vars["cert_date"] = date_var
+
+        _lbl(card, "Month", 2, 2)
+        month_var = tk.StringVar()
+        tk.Entry(card, textvariable=month_var, font=FN,
+                 bg="white", fg=FG_DARK, relief="solid", bd=1,
+                 width=14
+                 ).grid(row=2, column=3, sticky="ew", padx=(0, 10), pady=6)
+        self._vars["cert_month"] = month_var
+
+        _lbl(card, "Year", 3, 0)
+        year_var = tk.StringVar()
+        tk.Entry(card, textvariable=year_var, font=FN,
+                 bg="white", fg=FG_DARK, relief="solid", bd=1,
+                 width=10
+                 ).grid(row=3, column=1, sticky="w", padx=(0, 10), pady=6)
+        self._vars["cert_year"] = year_var
 
     # =========================================================================
     # ROW 2 — Button bar
@@ -437,11 +461,22 @@ def _field(parent, vars_dict, label, key, row,
 # Button actions
 # =============================================================================
 
-# Fields that must not be empty before saving
+# All fields that must be filled before saving / generating
 _REQUIRED_FIELDS = [
-    ("full_name",      "Full Name"),
-    ("dob",            "Date of Birth"),
-    ("admission_date", "Admission Date"),
+    ("full_name",       "Full Name"),
+    ("mother_name",     "Mother Name"),
+    ("dob",             "Date of Birth"),
+    ("dob_words",       "Date of Birth in Words"),
+    ("nationality",     "Nationality"),
+    ("religion",        "Religion"),
+    ("caste",           "Caste"),
+    ("place_of_birth",  "Place of Birth"),
+    ("taluka",          "Taluka"),
+    ("district",        "District"),
+    ("state",           "State"),
+    ("admission_date",  "Admission Date"),
+    ("last_class",      "Class"),
+    ("reason_leaving",  "Reason for Leaving"),
 ]
 
 

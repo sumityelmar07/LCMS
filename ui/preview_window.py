@@ -175,7 +175,6 @@ class PreviewWindow(tk.Toplevel):
             "",
             f"  LC Number        : {v('lc_number', '')}",
             f"  Student Name     : {v('full_name', '')}",
-            f"  Father's Name    : {v('father_name', '')}",
             f"  Mother's Name    : {v('mother_name', '')}",
             f"  Date of Birth    : {v('dob', '')}",
             f"  DOB in Words     : {v('dob_words', '')}",

@@ -14,7 +14,15 @@ from datetime import datetime
 import sys as _sys
 
 _BASE_DIR     = os.path.dirname(_sys.executable) if getattr(_sys, 'frozen', False) else os.path.abspath(os.path.dirname(__file__))
-TEMPLATE_PATH = os.path.join(_BASE_DIR, "templates", "lc_template.html")
+
+# When frozen by PyInstaller (onedir), datas land in _internal\ next to the exe.
+# When running as a plain script, templates sit beside this file.
+if getattr(_sys, 'frozen', False):
+    _TEMPLATE_BASE = os.path.join(_BASE_DIR, "_internal")
+else:
+    _TEMPLATE_BASE = _BASE_DIR
+
+TEMPLATE_PATH = os.path.join(_TEMPLATE_BASE, "templates", "lc_template.html")
 GENERATED_DIR = os.path.join(_BASE_DIR, "generated")
 
 
@@ -100,10 +108,10 @@ def _write_with_reportlab(data: dict, pdf_path: str) -> None:
 
     PW, PH = A4
 
-    XL  = 22.0
-    XR  = PW - 22.0
+    XL  = 8.0          # ~3 mm from page edge — border spans full letterhead width
+    XR  = PW - 8.0
     XM  = (XL + XR) / 2
-    XI  = XL + 6
+    XI  = XL + 8      # inner content indent
     LG  = 22.0
     RH  = 30.0   # row height — fits 12pt font comfortably
     IDH = 32.0   # ID box row height — fits 16pt boxes with padding
@@ -113,8 +121,8 @@ def _write_with_reportlab(data: dict, pdf_path: str) -> None:
     c = canvas.Canvas(pdf_path, pagesize=A4)
 
     # Font sizes
-    LBL_SIZE = 12.0  # pre-printed label text — bold, larger
-    VAL_SIZE = 11.0  # inserted value text — normal weight
+    LBL_SIZE = 12.0  # pre-printed label text — bold
+    VAL_SIZE = 12.0  # inserted value text — same size, normal weight
 
     def hline(y, x0=XL, x1=XR, lw=0.6):
         c.setStrokeColor(MAROON); c.setLineWidth(lw)
@@ -146,6 +154,7 @@ def _write_with_reportlab(data: dict, pdf_path: str) -> None:
     def field(label_text, val_text, y, x0=None, x1=None):
         """
         Pre-printed label (bold) + underline + inserted value (normal).
+        If the value is too wide it wraps onto a second underlined line.
         """
         if x0 is None: x0 = XI
         if x1 is None: x1 = XR - 4
@@ -156,10 +165,42 @@ def _write_with_reportlab(data: dict, pdf_path: str) -> None:
         ux = x0 + c.stringWidth(str(label_text), "Helvetica-Bold", LBL_SIZE) + 3
         c.setStrokeColor(MAROON); c.setLineWidth(0.5)
         c.line(ux, _y(y), x1, _y(y))
-        # Value — normal weight
+        # Value — normal weight, with word-wrap onto next line
         if val_text:
             c.setFont("Helvetica", VAL_SIZE); c.setFillColor(BLACK)
-            c.drawString(ux + 2, _y(y) + 2, str(val_text))
+            val_str   = str(val_text)
+            max_w     = x1 - ux - 4          # available width on first line
+            full_w    = x1 - x0 - 4          # available width on continuation lines
+
+            if c.stringWidth(val_str, "Helvetica", VAL_SIZE) <= max_w:
+                # Fits on one line
+                c.drawString(ux + 2, _y(y) + 2, val_str)
+            else:
+                # Word-wrap: first line starts at ux, continuation lines at x0
+                words  = val_str.split()
+                lines  = []
+                cur    = ""
+                limit  = max_w
+                for word in words:
+                    test = (cur + " " + word).strip()
+                    if c.stringWidth(test, "Helvetica", VAL_SIZE) <= limit:
+                        cur = test
+                    else:
+                        if cur:
+                            lines.append(cur)
+                        cur   = word
+                        limit = full_w   # subsequent lines use full width
+                if cur:
+                    lines.append(cur)
+
+                for idx, line in enumerate(lines):
+                    lx = ux + 2 if idx == 0 else x0 + 2
+                    ly = y + idx * LG
+                    c.drawString(lx, _y(ly) + 2, line)
+                    # Draw underline for continuation lines
+                    if idx > 0:
+                        c.setStrokeColor(MAROON); c.setLineWidth(0.5)
+                        c.line(x0, _y(ly), x1, _y(ly))
 
     def id_row(y, label_text, val_str, n):
         """Full-width bordered row: bold label + n character boxes."""
@@ -188,6 +229,7 @@ def _write_with_reportlab(data: dict, pdf_path: str) -> None:
         return str(data.get(key, default) or default).strip()
 
     lc_number    = v("lc_number")
+    gen_reg      = v("gen_reg")
     student_id   = v("student_id_no")
     pen_no       = v("pen_no")
     uid_no       = v("uid_no")
@@ -210,20 +252,19 @@ def _write_with_reportlab(data: dict, pdf_path: str) -> None:
     progress     = v("progress")
     gender       = v("gender")
     class_since  = v("class_since")
+    class_since_2= v("class_since_2")
     reason       = v("reason_leaving")
     remarks      = v("remarks")
+    cert_date    = v("cert_date")
+    cert_month   = v("cert_month")
+    cert_year    = v("cert_year")
     dob_display  = f"{dob}  ({dob_words})" if dob_words else dob
 
-    y = 15.0
+    y = 2.0
 
-    # Outer double border
-    c.setStrokeColor(MAROON); c.setLineWidth(1.8)
-    c.rect(XL, _y(PH - 15), XR - XL, PH - 30, stroke=1, fill=0)
-    c.setStrokeColor(MAROON); c.setLineWidth(0.4)
-    c.rect(XL+2, _y(PH - 17), XR - XL - 4, PH - 34, stroke=1, fill=0)
-
-    # Blank letterhead space — 7cm from top for pre-printed letterhead
-    y = 15 + 170
+    # No outer border — pre-printed letterhead paper has its own border
+    # Blank letterhead space — 5.5 cm = 156 pt from top for pre-printed letterhead
+    y = 2 + 156
 
     # LEAVING CERTIFICATE title
     TW = 255; TH = 21; TR = 3; TS = 14
@@ -240,6 +281,15 @@ def _write_with_reportlab(data: dict, pdf_path: str) -> None:
     # Pre-printed label — bold
     c.setFont("Helvetica-Bold", LBL_SIZE); c.setFillColor(BLACK)
     c.drawString(XI, _y(y + RH) + vc, "General Reg.No.")
+    # Gen Reg value — normal weight, after label
+    gen_reg_lbl_w = c.stringWidth("General Reg.No.", "Helvetica-Bold", LBL_SIZE)
+    gen_reg_x = XI + gen_reg_lbl_w + 4
+    # Underline for gen_reg value
+    c.setStrokeColor(MAROON); c.setLineWidth(0.5)
+    c.line(gen_reg_x, _y(y + RH) + vc - 2, gen_reg_x + 120, _y(y + RH) + vc - 2)
+    if gen_reg:
+        c.setFont("Helvetica", VAL_SIZE); c.setFillColor(BLACK)
+        c.drawString(gen_reg_x + 2, _y(y + RH) + vc, gen_reg)
     lc_lbl = "No. :  "
     lc_lw  = c.stringWidth(lc_lbl, "Helvetica-Bold", LBL_SIZE)
     lc_vw  = c.stringWidth(lc_number, "Helvetica-Bold", 10)
@@ -272,7 +322,15 @@ def _write_with_reportlab(data: dict, pdf_path: str) -> None:
     c.line(fn_x0, _y(cy), fn_x1, _y(cy))
     if full_name:
         c.setFont("Helvetica", VAL_SIZE); c.setFillColor(BLACK)
-        c.drawString(fn_x0 + 2, _y(cy) + 2, full_name)
+        fn_max_w = fn_x1 - fn_x0 - 4
+        if c.stringWidth(full_name, "Helvetica", VAL_SIZE) <= fn_max_w:
+            c.drawString(fn_x0 + 2, _y(cy) + 2, full_name)
+        else:
+            # Truncate with ellipsis to stay within the name line
+            truncated = full_name
+            while truncated and c.stringWidth(truncated + "…", "Helvetica", VAL_SIZE) > fn_max_w:
+                truncated = truncated[:-1]
+            c.drawString(fn_x0 + 2, _y(cy) + 2, truncated + "…")
     y += RH
 
     # (Name)  (Father Name)  (Surname) sub-labels — italic, no underlines
@@ -310,7 +368,7 @@ def _write_with_reportlab(data: dict, pdf_path: str) -> None:
 
     # Place of Birth | Tq.
     field("Place of Birth (Village / City) :", place_birth, y, x1=360)
-    field("Tq.", taluka, y, x0=365, x1=XR-4)
+    field("Taluka :", taluka, y, x0=365, x1=XR-4)
     y += LG
 
     # Dist. | State | Country : INDIA
@@ -330,11 +388,11 @@ def _write_with_reportlab(data: dict, pdf_path: str) -> None:
     y += LG
 
     # In word
-    field("     In word :", dob_words, y)
+    field("     In Words :", dob_words, y)
     y += LG
 
-    # Last School Attended & Class
-    field("Last School Attended & Class :", last_school, y)
+    # Last School Name
+    field("Last School Name :", last_school, y)
     y += LG
 
     # Separator + blank gap before Admission
@@ -350,13 +408,15 @@ def _write_with_reportlab(data: dict, pdf_path: str) -> None:
     field("Gender :", gender, y, x0=315, x1=XR-4)
     y += LG
 
-    # Class in Which studying
-    field("Class in Which studying and since when (Words & Figures)", class_since, y)
+    # Class in Which studying — always 2 lines
+    field("Class in Which Studying and Since When (Words & Figures)", class_since, y)
     y += LG
-
-    # Blank continuation line + gap
+    # Second line: value or blank underline
     c.setStrokeColor(MAROON); c.setLineWidth(0.4)
     c.line(XI, _y(y), XR-4, _y(y))
+    if class_since_2:
+        c.setFont("Helvetica", VAL_SIZE); c.setFillColor(BLACK)
+        c.drawString(XI + 2, _y(y) + 2, class_since_2)
     y += LG
 
     # Reason for Leaving
@@ -370,35 +430,19 @@ def _write_with_reportlab(data: dict, pdf_path: str) -> None:
     # Certification — bold pre-printed text
     c.setFont("Helvetica-Bold", LBL_SIZE); c.setFillColor(BLACK)
     c.drawString(XI, _y(y) + 2,
-                 "Certified that the above informaion is in accordance with "
+                 "Certified that the above information is in accordance with "
                  "the school records (General Reg.....)")
     y += LG
 
     # Date | Month | Year
-    field("Date :",  "", y, x1=230)
-    field("Month :", "", y, x0=235, x1=390)
-    field("Year :",  "", y, x0=395, x1=XR-4)
+    field("Date :",  cert_date,  y, x1=230)
+    field("Month :", cert_month, y, x0=235, x1=390)
+    field("Year :",  cert_year,  y, x0=395, x1=XR-4)
     y += LG + 4
 
-    # Signature section — bold labels, no lines, no boxes
-    SIG_SIGN  = 40
-    SIG_LBL   = 22
-    SCW       = (XR - XL) / 3
-
-    y += SIG_SIGN
-
-    lbl_cy = y + SIG_LBL / 2
-    sig_labels = ["Class Teacher", "Clerk", "HM / Principal"]
-    for i, st in enumerate(sig_labels):
-        cx_sig = XL + i*SCW + SCW/2
-        c.setFont("Helvetica-Bold", LBL_SIZE); c.setFillColor(BLACK)
-        c.drawCentredString(cx_sig, _y(lbl_cy) + 2, st)
-
-    y += SIG_LBL + 3
-
-    # Legal notice box — pinned to the bottom of the outer border
-    # Drawn at a fixed position from the page bottom so it always sits
-    # at the very end of the certificate regardless of content height.
+    # ── Legal notice box ────────────────────────────────────────────────────
+    # All coordinates here are in ReportLab's native bottom-origin system
+    # (0 = bottom of page, PH = top of page).  No _y() conversion needed.
     NFONT = "Helvetica-Oblique"; NSIZE = 7.0
     NPADH = 6; NPADV = 4; NLEAD = NSIZE + 2.5
     NTEXT = ("No Change in any entry in this certificate shall be made except "
@@ -415,18 +459,28 @@ def _write_with_reportlab(data: dict, pdf_path: str) -> None:
             if cur: nlines.append(cur)
             cur = word
     if cur: nlines.append(cur)
-    NBH = NPADV + len(nlines) * NLEAD + NPADV
+    NBH = NPADV + len(nlines) * NLEAD + NPADV   # total box height in points
 
-    # Pin notice box: bottom edge = 18pt from page bottom (just inside outer border)
-    notice_bottom_y = PH - 18        # distance from top = 18pt from bottom
-    notice_top_y    = notice_bottom_y - NBH   # top of notice box
+    # Notice box: bottom edge sits 18 pt above page bottom, grows upward
+    NB_BOTTOM = 18.0                 # pt from page bottom
+    NB_TOP    = NB_BOTTOM + NBH      # pt from page bottom (top of box)
 
     c.setStrokeColor(MAROON); c.setLineWidth(0.8)
-    # In ReportLab coords: rect bottom = _y(notice_bottom_y), height = NBH
-    c.rect(XL, _y(notice_bottom_y), XR - XL, NBH, stroke=1, fill=0)
+    c.rect(XL + 2, NB_BOTTOM, XR - XL - 4, NBH, stroke=1, fill=0)
     c.setFont(NFONT, NSIZE); c.setFillColor(MAROON)
     for idx, line in enumerate(nlines):
-        ly = _y(notice_bottom_y) + NBH - NPADV - (idx + 1) * NLEAD + 2
+        # lines fill from top of box downward
+        ly = NB_TOP - NPADV - (idx + 1) * NLEAD + 2
         c.drawCentredString(XM, ly, line)
+
+    # ── Signature section ────────────────────────────────────────────────────
+    # Pinned just above the notice box
+    SCW = (XR - XL) / 3
+    SIG_BOTTOM = NB_TOP + 30         # 30 pt gap above notice box (space for signature)
+    sig_labels = ["Class Teacher", "Clerk", "HM / Principal"]
+    for i, st in enumerate(sig_labels):
+        cx_sig = XL + i * SCW + SCW / 2
+        c.setFont("Helvetica-Bold", LBL_SIZE); c.setFillColor(BLACK)
+        c.drawCentredString(cx_sig, SIG_BOTTOM, st)
 
     c.save()

@@ -7,9 +7,18 @@ import tkinter as tk
 from tkinter import ttk
 import database as db
 from ui.student_form import StudentForm
+from ui.login_window import LoginWindow
 
 
 def main():
+    # ── Show login window first ───────────────────────────────────────────────
+    login = LoginWindow()
+    login.mainloop()
+
+    if not login.is_authenticated():
+        return   # user closed or cancelled — don't open the app
+
+    # ── Authenticated — open main app ─────────────────────────────────────────
     db.initialize_db()
 
     root = tk.Tk()
@@ -18,17 +27,14 @@ def main():
     root.minsize(800, 600)
     root.configure(bg="#f5f5f5")
 
-    # ── CRITICAL: root grid must expand so StudentForm fills the window ───────
     root.grid_rowconfigure(0, weight=1)
     root.grid_columnconfigure(0, weight=1)
 
-    # Centre on screen
     root.update_idletasks()
     x = (root.winfo_screenwidth()  - 900) // 2
     y = (root.winfo_screenheight() - 700) // 2
     root.geometry(f"900x700+{x}+{y}")
 
-    # ttk styling
     style = ttk.Style(root)
     style.theme_use("clam")
     style.configure("TCombobox", font=("Helvetica", 10),
@@ -43,10 +49,7 @@ def main():
     style.configure("TScrollbar",
                     troughcolor="#f0f4f8", background="#cbd5e0")
 
-    # StudentForm grids itself at (0,0) with sticky="nsew"
     app = StudentForm(root)
-    # pack is NOT used — StudentForm.__init__ calls self.grid(...)
-
     root.mainloop()
 
 
